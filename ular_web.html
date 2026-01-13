@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SnakeTaa</title>
+
+    <style>
+      body {
+        margin: 0;
+        height: 100vh;
+        background: radial-gradient(circle at top, #0a0f2c, #020314);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-family: "Press Start 2P", "Courier New", monospace;
+        color: #00aaff;
+      }
+
+      .wrapper {
+        display: flex;
+        gap: 20px;
+      }
+
+      .hud {
+        min-width: 220px;
+        padding: 16px 18px;
+        border-radius: 14px;
+        background: linear-gradient(
+          180deg,
+          rgba(0, 170, 255, 0.25),
+          rgba(0, 80, 160, 0.15)
+        );
+        box-shadow: 0 0 20px rgba(0, 170, 255, 0.8),
+          inset 0 0 15px rgba(0, 170, 255, 0.6);
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .hud div {
+        font-size: 26px;
+        letter-spacing: 2px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: rgba(0, 0, 0, 0.6);
+        color: #7fd7ff;
+
+        text-shadow: 0 0 6px #00aaff, 0 0 12px #00aaff,
+          0 0 24px rgba(0, 170, 255, 0.8);
+
+        box-shadow: inset 0 0 10px rgba(0, 170, 255, 0.6),
+          0 0 10px rgba(0, 170, 255, 0.6);
+      }
+
+      canvas {
+        background: black;
+        border-radius: 12px;
+        box-shadow: 0 0 20px #0088ff, inset 0 0 20px rgba(0, 136, 255, 0.3);
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="wrapper">
+      <div class="hud">
+        <div id="score">Score : 0</div>
+        <div id="high">High : 0</div>
+        <div id="speed">Speed : 0</div>
+      </div>
+
+      <canvas id="game" width="600" height="600"></canvas>
+    </div>
+
+    <audio id="bgm" src="assets/bgm.mp3" loop></audio>
+
+    <script>
+      /* ================= BASIC ================= */
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+
+      const scoreEl = document.getElementById("score");
+      const highEl = document.getElementById("high");
+      const speedEl = document.getElementById("speed");
+      const bgm = document.getElementById("bgm");
+
+      const GRID = 20;
+      const TILE = canvas.width / GRID;
+
+      /* ================= STATE ================= */
+      let snake, direction, nextDirection;
+      let apple;
+      let score = 0;
+      let highScore = Number(localStorage.getItem("snakeHigh")) || 0;
+
+      let gameStarted = false;
+      let gameOver = false;
+      let isPaused = false;
+
+      /* SPEED */
+      let speed = 150;
+      let lastTime = 0;
+      let accumulator = 0;
+
+      /* ================= ASSETS ================= */
+      const img = {};
+      [
+        "apple",
+        "background",
+        "head_up",
+        "head_down",
+        "head_left",
+        "head_right",
+        "body_horizontal",
+        "body_vertical",
+        "body_topleft",
+        "body_topright",
+        "body_bottomleft",
+        "body_bottomright",
+        "tail_up",
+        "tail_down",
+        "tail_left",
+        "tail_right",
+      ].forEach((n) => {
+        img[n] = new Image();
+        img[n].src = `assets/${n}.png`;
+      });
+
+      /* ================= INPUT KEYBOARD ================= */
+      document.addEventListener("keydown", (e) => {
+        if (e.code === "Space") {
+          if (!gameStarted || gameOver) {
+            resetGame();
+            gameStarted = true;
+            bgm.play();
+          }
+          return;
+        }
+
+        if (e.key === "p" || e.key === "P") {
+          if (gameStarted && !gameOver) isPaused = !isPaused;
+          return;
+        }
+
+        if (!gameStarted || isPaused || gameOver) return;
+
+        if (e.key === "w" || e.key === "ArrowUp") setDir("UP");
+        if (e.key === "s" || e.key === "ArrowDown") setDir("DOWN");
+        if (e.key === "a" || e.key === "ArrowLeft") setDir("LEFT");
+        if (e.key === "d" || e.key === "ArrowRight") setDir("RIGHT");
+      });
+
+      function setDir(dir) {
+        if (
+          (direction === "UP" && dir === "DOWN") ||
+          (direction === "DOWN" && dir === "UP") ||
+          (direction === "LEFT" && dir === "RIGHT") ||
+          (direction === "RIGHT" && dir === "LEFT")
+        )
+          return;
+        nextDirection = dir;
+      }
+
+      /* ================= MOBILE SWIPE ================= */
+      let touchStartX = 0;
+      let touchStartY = 0;
+
+      canvas.addEventListener("touchstart", (e) => {
+        const t = e.touches[0];
+        touchStartX = t.clientX;
+        touchStartY = t.clientY;
+      });
+
+      canvas.addEventListener("touchend", (e) => {
+        const t = e.changedTouches[0];
+        const dx = t.clientX - touchStartX;
+        const dy = t.clientY - touchStartY;
+
+        if (Math.abs(dx) > Math.abs(dy)) {
+          if (dx > 30) setDir("RIGHT");
+          else if (dx < -30) setDir("LEFT");
+        } else {
+          if (dy > 30) setDir("DOWN");
+          else if (dy < -30) setDir("UP");
+        }
+      });
+
+      /* ================= LOOP ================= */
+      function gameLoop(time) {
+        requestAnimationFrame(gameLoop);
+        ctx.drawImage(img.background, 0, 0, canvas.width, canvas.height);
+
+        if (!gameStarted) {
+          drawStart();
+          return;
+        }
+        if (gameOver) {
+          drawGameOver();
+          return;
+        }
+        if (isPaused) {
+          drawPause();
+          return;
+        }
+
+        const delta = time - lastTime;
+        lastTime = time;
+        accumulator += delta;
+
+        while (accumulator >= speed) {
+          update();
+          accumulator -= speed;
+        }
+
+        drawApple();
+        drawSnake();
+        updateHUD();
+      }
+      requestAnimationFrame(gameLoop);
+
+      /* ================= LOGIC ================= */
+      function resetGame() {
+        snake = [
+          { x: 10, y: 10 },
+          { x: 9, y: 10 },
+          { x: 8, y: 10 },
+        ];
+        direction = nextDirection = "RIGHT";
+        apple = randomApple();
+        score = 0;
+        speed = 150;
+        gameOver = false;
+        isPaused = false;
+      }
+
+      function update() {
+        direction = nextDirection;
+        const head = { ...snake[0] };
+        if (direction === "UP") head.y--;
+        if (direction === "DOWN") head.y++;
+        if (direction === "LEFT") head.x--;
+        if (direction === "RIGHT") head.x++;
+
+        if (head.x < 0 || head.y < 0 || head.x >= GRID || head.y >= GRID) {
+          gameOver = true;
+          return;
+        }
+
+        for (const s of snake) {
+          if (s.x === head.x && s.y === head.y) {
+            gameOver = true;
+            return;
+          }
+        }
+
+        snake.unshift(head);
+
+        if (head.x === apple.x && head.y === apple.y) {
+          score += 10;
+          apple = randomApple();
+          if (score % 50 === 0 && speed > 60) speed -= 10;
+        } else {
+          snake.pop();
+        }
+      }
+
+      function randomApple() {
+        let p;
+        do {
+          p = {
+            x: Math.floor(Math.random() * GRID),
+            y: Math.floor(Math.random() * GRID),
+          };
+        } while (snake?.some((s) => s.x === p.x && s.y === p.y));
+        return p;
+      }
+
+      /* ================= DRAW ================= */
+      function drawApple() {
+        ctx.drawImage(img.apple, apple.x * TILE, apple.y * TILE, TILE, TILE);
+      }
+
+      function drawSnake() {
+        snake.forEach((p, i) => {
+          let sp;
+          if (i === 0) sp = img["head_" + direction.toLowerCase()];
+          else if (i === snake.length - 1) sp = getTail(p, snake[i - 1]);
+          else sp = getBody(snake[i - 1], p, snake[i + 1]);
+          ctx.drawImage(sp, p.x * TILE, p.y * TILE, TILE, TILE);
+        });
+      }
+
+      /* ================= HUD OUTSIDE ================= */
+      function updateHUD() {
+        scoreEl.textContent = `Score : ${score}`;
+        highEl.textContent = `High  : ${highScore}`;
+        speedEl.textContent = `Speed : ${Math.round(300 - speed)}`;
+      }
+
+      /* ================= UI ================= */
+      function overlay() {
+        ctx.fillStyle = "rgba(0,0,0,.75)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      function glowCenter(text, y, size) {
+        ctx.font = `${size}px Courier New`;
+        ctx.fillStyle = "#00aaff";
+        ctx.shadowColor = "#00aaff";
+        ctx.shadowBlur = 15;
+        const w = ctx.measureText(text).width;
+        ctx.fillText(text, (canvas.width - w) / 2, y);
+        ctx.shadowBlur = 0;
+      }
+
+      function drawStart() {
+        overlay();
+        glowCenter("SNAKETAA", 160, 42);
+        glowCenter("SWIPE / WASD TO MOVE", 230, 22);
+        glowCenter("SPACE TO START", 500, 22);
+      }
+
+      function drawPause() {
+        overlay();
+        glowCenter("PAUSED", 300, 40);
+      }
+
+      function drawGameOver() {
+        bgm.pause();
+        bgm.currentTime = 0;
+
+        if (score > highScore) {
+          highScore = score;
+          localStorage.setItem("snakeHigh", highScore);
+        }
+        overlay();
+        glowCenter("GAME OVER", 260, 42);
+        glowCenter(`SCORE : ${score}`, 320, 24);
+        glowCenter("SPACE TO RESTART", 370, 22);
+      }
+
+      /* ================= SPRITE ================= */
+      function getTail(t, p) {
+        if (p.x > t.x) return img.tail_left;
+        if (p.x < t.x) return img.tail_right;
+        if (p.y > t.y) return img.tail_up;
+        return img.tail_down;
+      }
+
+      function getBody(p, c, n) {
+        if (p.x === n.x) return img.body_vertical;
+        if (p.y === n.y) return img.body_horizontal;
+        if ((p.x < c.x && n.y < c.y) || (n.x < c.x && p.y < c.y))
+          return img.body_topleft;
+        if ((p.x > c.x && n.y < c.y) || (n.x > c.x && p.y < c.y))
+          return img.body_topright;
+        if ((p.x < c.x && n.y > c.y) || (n.x < c.x && p.y > c.y))
+          return img.body_bottomleft;
+        return img.body_bottomright;
+      }
+    </script>
+  </body>
+</html>
