@@ -1,10 +1,13 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- judul dari game -->
     <title>SnakeTaa</title>
-
+    <!-- style yang di gunakan arena dan hud -->
     <style>
+      /* */
+      /* style dasar untuk halaman/pages */
       body {
         margin: 0;
         height: 100vh;
@@ -16,11 +19,13 @@
         color: #00aaff;
       }
 
+      /* style untuk pembungkus HUD dan canvas */
       .wrapper {
         display: flex;
         gap: 20px;
       }
 
+      /* style untuk hud/panel informasi game */
       .hud {
         min-width: 220px;
         padding: 16px 18px;
@@ -30,13 +35,15 @@
           rgba(0, 170, 255, 0.25),
           rgba(0, 80, 160, 0.15)
         );
-        box-shadow: 0 0 20px rgba(0, 170, 255, 0.8),
+        box-shadow:
+          0 0 20px rgba(0, 170, 255, 0.8),
           inset 0 0 15px rgba(0, 170, 255, 0.6);
         display: flex;
         flex-direction: column;
         gap: 14px;
       }
 
+      /* style untuk tiap baris seperti score, high score, speed di game */
       .hud div {
         font-size: 26px;
         letter-spacing: 2px;
@@ -45,63 +52,90 @@
         background: rgba(0, 0, 0, 0.6);
         color: #7fd7ff;
 
-        text-shadow: 0 0 6px #00aaff, 0 0 12px #00aaff,
+        text-shadow:
+          0 0 6px #00aaff,
+          0 0 12px #00aaff,
           0 0 24px rgba(0, 170, 255, 0.8);
 
-        box-shadow: inset 0 0 10px rgba(0, 170, 255, 0.6),
+        box-shadow:
+          inset 0 0 10px rgba(0, 170, 255, 0.6),
           0 0 10px rgba(0, 170, 255, 0.6);
       }
 
+      /* style untuk master game nya */
       canvas {
         background: black;
         border-radius: 12px;
-        box-shadow: 0 0 20px #0088ff, inset 0 0 20px rgba(0, 136, 255, 0.3);
+        box-shadow:
+          0 0 20px #0088ff,
+          inset 0 0 20px rgba(0, 136, 255, 0.3);
       }
     </style>
   </head>
 
   <body>
+    <!-- pembungkus utama -->
     <div class="wrapper">
+      <!-- HUD game / informasi game -->
       <div class="hud">
         <div id="score">Score : 0</div>
         <div id="high">High : 0</div>
         <div id="speed">Speed : 0</div>
       </div>
 
+      <!-- area utama game -->
       <canvas id="game" width="600" height="600"></canvas>
     </div>
 
+    <!-- Audio Background Game -->
     <audio id="bgm" src="assets/bgm.mp3" loop></audio>
 
     <script>
-      /* ================= BASIC ================= */
+      /* ================= BASIC GAME / GAME FUNCTION / LOGIC GAME ================= */
+
+      /* fungsi elemen canvas dari HTMl */
       const canvas = document.getElementById("game");
+      /* untuk memberikan context bahwa game ini adalah game 2d untuk objek di canvas */
       const ctx = canvas.getContext("2d");
 
+      /* berfungsi untuk mengambil elemen HUD / informasi game */
       const scoreEl = document.getElementById("score");
       const highEl = document.getElementById("high");
       const speedEl = document.getElementById("speed");
+
+      /* berfungsi untuk mengambil audio */
       const bgm = document.getElementById("bgm");
 
+      /* ukuran game canvas */
       const GRID = 20;
+      /* ukuran satu kotak sebagai area game pada canvas */
       const TILE = canvas.width / GRID;
 
       /* ================= STATE ================= */
+      /* variabel utama dalam game */
       let snake, direction, nextDirection;
       let apple;
+
+      /* score permainan */
       let score = 0;
+      /* berfungsi untuk menyimpan high score di local storage */
       let highScore = Number(localStorage.getItem("snakeHigh")) || 0;
 
+      /* status permainan */
       let gameStarted = false;
       let gameOver = false;
       let isPaused = false;
 
       /* SPEED */
+      /* kecepatan awal game / kecepatan ular saat game baru di jalan kan */
       let speed = 150;
+
+      /* variable untuk menghitung waktu */
       let lastTime = 0;
       let accumulator = 0;
 
       /* ================= ASSETS ================= */
+      /* fungsi untuk menyimpan semua gambar */
       const img = {};
       [
         "apple",
@@ -121,12 +155,14 @@
         "tail_left",
         "tail_right",
       ].forEach((n) => {
-        img[n] = new Image();
-        img[n].src = `assets/${n}.png`;
+        img[n] = new Image(); /* untuk membuat objek gambar */
+        img[n].src = `assets/${n}.png`; /* mengatur semua objek Gambar */
       });
 
       /* ================= INPUT KEYBOARD ================= */
+      /* event listener untuk inputan keyboard */
       document.addEventListener("keydown", (e) => {
+        /* tombol spasi/space untuk memulai atau merestart game */
         if (e.code === "Space") {
           if (!gameStarted || gameOver) {
             resetGame();
@@ -136,6 +172,7 @@
           return;
         }
 
+        /* tombol p untuk pause dan unpause game */
         if (e.key === "p" || e.key === "P") {
           if (gameStarted && !gameOver) isPaused = !isPaused;
           return;
@@ -143,12 +180,14 @@
 
         if (!gameStarted || isPaused || gameOver) return;
 
+        /* kontrol ular */
         if (e.key === "w" || e.key === "ArrowUp") setDir("UP");
         if (e.key === "s" || e.key === "ArrowDown") setDir("DOWN");
         if (e.key === "a" || e.key === "ArrowLeft") setDir("LEFT");
         if (e.key === "d" || e.key === "ArrowRight") setDir("RIGHT");
       });
 
+      /* arah ular sesuai inputan */
       function setDir(dir) {
         if (
           (direction === "UP" && dir === "DOWN") ||
@@ -161,9 +200,11 @@
       }
 
       /* ================= MOBILE SWIPE ================= */
+      /* meyimpan titik awal sentuhan */
       let touchStartX = 0;
       let touchStartY = 0;
 
+      /* mulai saat jika ada sentuhan petama */
       canvas.addEventListener("touchstart", (e) => {
         const t = e.touches[0];
         touchStartX = t.clientX;
@@ -175,6 +216,7 @@
         const dx = t.clientX - touchStartX;
         const dy = t.clientY - touchStartY;
 
+        /* menetukan arah berdasarkan swipe */
         if (Math.abs(dx) > Math.abs(dy)) {
           if (dx > 30) setDir("RIGHT");
           else if (dx < -30) setDir("LEFT");
@@ -185,84 +227,106 @@
       });
 
       /* ================= LOOP ================= */
+      /* Game loop pertama */
       function gameLoop(time) {
         requestAnimationFrame(gameLoop);
+        /* gambar background nya */
         ctx.drawImage(img.background, 0, 0, canvas.width, canvas.height);
 
+        /* tampilkan sebelum game dimulai */
         if (!gameStarted) {
           drawStart();
           return;
         }
+        /* tampilkan Game Over */
         if (gameOver) {
           drawGameOver();
           return;
         }
+        /* tampilkan Pause */
         if (isPaused) {
           drawPause();
           return;
         }
 
+        /* menghitung waktu */
         const delta = time - lastTime;
         lastTime = time;
         accumulator += delta;
 
+        /* update logika game berdasarkan kecepatan */
         while (accumulator >= speed) {
           update();
           accumulator -= speed;
         }
 
+        /* ambil objek gambar */
         drawApple();
         drawSnake();
         updateHUD();
       }
+      /* mulai looping */
       requestAnimationFrame(gameLoop);
 
       /* ================= LOGIC ================= */
+      /* fungsi untuk mengulang kondisi game ke kondisi awal */
       function resetGame() {
+        /* posisi awal ular dengan 4 kotak */
         snake = [
           { x: 10, y: 10 },
           { x: 9, y: 10 },
           { x: 8, y: 10 },
         ];
+        /* arah awal ular ke kanan */
         direction = nextDirection = "RIGHT";
+        /* generate apel baru secara bersamaan */
         apple = randomApple();
+        /* reset score dan kecepatan ular */
         score = 0;
         speed = 150;
+        /* status game */
         gameOver = false;
         isPaused = false;
       }
 
+      /* fungsi untuk update logic permainan setiap frame */
       function update() {
+        /* update ular sesuai input terakhir */
         direction = nextDirection;
         const head = { ...snake[0] };
+
+        /* ubah kepala ular sesuai arah */
         if (direction === "UP") head.y--;
         if (direction === "DOWN") head.y++;
         if (direction === "LEFT") head.x--;
         if (direction === "RIGHT") head.x++;
 
+        /* check tabrakan dengan dinding */
         if (head.x < 0 || head.y < 0 || head.x >= GRID || head.y >= GRID) {
           gameOver = true;
           return;
         }
-
+        /* check tabrakan dengan badan sendiri */
         for (const s of snake) {
           if (s.x === head.x && s.y === head.y) {
             gameOver = true;
             return;
           }
         }
-
+        /* tambah kepala baru di depan */
         snake.unshift(head);
-
+        /* check apakah ular memakan apel */
         if (head.x === apple.x && head.y === apple.y) {
-          score += 10;
-          apple = randomApple();
+          score += 10; /* kalo di makan tambah score nya 10 */
+          apple = randomApple(); /* spawn apel baru */
+          /* setiap 50 point tambah kecepatan nya */
           if (score % 50 === 0 && speed > 60) speed -= 10;
         } else {
           snake.pop();
         }
       }
 
+      /* fungsi untuk spawn posisi apple secara random */
       function randomApple() {
         let p;
         do {
@@ -275,10 +339,12 @@
       }
 
       /* ================= DRAW ================= */
+      /* fungsi menggambarkan apple ke canvas */
       function drawApple() {
         ctx.drawImage(img.apple, apple.x * TILE, apple.y * TILE, TILE, TILE);
       }
 
+      /* gambar seluruh bagian ular */
       function drawSnake() {
         snake.forEach((p, i) => {
           let sp;
@@ -290,6 +356,7 @@
       }
 
       /* ================= HUD OUTSIDE ================= */
+      /* tampilkan skor, high score dan speed */
       function updateHUD() {
         scoreEl.textContent = `Score : ${score}`;
         highEl.textContent = `High  : ${highScore}`;
@@ -297,11 +364,12 @@
       }
 
       /* ================= UI ================= */
+      /* fungsi jika game pause start atau game over berikan overlay */
       function overlay() {
         ctx.fillStyle = "rgba(0,0,0,.75)";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
-
+      /* teks bercahay di tengah canvas */
       function glowCenter(text, y, size) {
         ctx.font = `${size}px Courier New`;
         ctx.fillStyle = "#00aaff";
@@ -312,6 +380,7 @@
         ctx.shadowBlur = 0;
       }
 
+      /* tampilan awal saat game di mulai */
       function drawStart() {
         overlay();
         glowCenter("SNAKETAA", 160, 42);
@@ -319,15 +388,18 @@
         glowCenter("SPACE TO START", 500, 22);
       }
 
+      /* tampilan saat game di pause */
       function drawPause() {
         overlay();
         glowCenter("PAUSED", 300, 40);
       }
 
+      /* tampilan saat game selesai */
       function drawGameOver() {
         bgm.pause();
         bgm.currentTime = 0;
 
+        /* simpan highscore ke local */
         if (score > highScore) {
           highScore = score;
           localStorage.setItem("snakeHigh", highScore);
@@ -339,6 +411,7 @@
       }
 
       /* ================= SPRITE ================= */
+      /* untuk menentukan arah ekor ular */
       function getTail(t, p) {
         if (p.x > t.x) return img.tail_left;
         if (p.x < t.x) return img.tail_right;
@@ -346,6 +419,7 @@
         return img.tail_down;
       }
 
+      /* untuk menentukan bentuk badan ular */
       function getBody(p, c, n) {
         if (p.x === n.x) return img.body_vertical;
         if (p.y === n.y) return img.body_horizontal;
